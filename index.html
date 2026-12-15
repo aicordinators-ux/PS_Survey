@@ -73,6 +73,11 @@
   /* ---------- filters ---------- */
   .filters{padding:12px 16px 0; display:grid; grid-template-columns:1fr 1fr; gap:8px;}
   .filters select.full{grid-column:1 / -1;}
+  .daterange{grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .daterange[hidden]{display:none;}
+  .daterange label{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--muted);
+    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 10px;}
+  .daterange input{flex:1; border:0; background:transparent; font-family:inherit; font-size:13px; color:var(--text); padding:11px 0; min-width:0;}
   .filters select{
     width:100%; padding:9px 10px; border-radius:9px; border:1px solid var(--line);
     background:var(--card); color:var(--text);
@@ -393,6 +398,18 @@
           <option value="has">عنده لوكيشن</option>
           <option value="no">من غير لوكيشن</option>
         </select>
+        <select id="fDate" class="full">
+          <option value="">📅 كل التواريخ</option>
+          <option value="today">النهارده</option>
+          <option value="yesterday">امبارح</option>
+          <option value="7d">آخر 7 أيام</option>
+          <option value="month">الشهر ده</option>
+          <option value="custom">فترة محددة...</option>
+        </select>
+        <div class="daterange" id="dateRange" hidden>
+          <label>من<input type="date" id="fFrom"></label>
+          <label>إلى<input type="date" id="fTo"></label>
+        </div>
       </div>
       <div class="searchwrap">
         <input type="text" id="q" placeholder="🔍 بحث (اسم، كود، عنوان، منطقة، تيم ليدر)...">
@@ -643,12 +660,41 @@ function syncDistricts(){
   sel.value = dists.includes(keep) ? keep : "";
 }
 
+/* ===== date filter (by survey/deferral date) ===== */
+function toDate(ts){ if(!ts) return null; const d=ts.toDate?ts.toDate():new Date(ts); return isNaN(d)?null:d; }
+function dayStart(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
+function dateRange(){
+  const v=$("#fDate").value; if(!v) return null;
+  const t0=dayStart(new Date()), DAY=864e5;
+  if(v==="today")     return [t0, new Date(+t0+DAY)];
+  if(v==="yesterday") return [new Date(+t0-DAY), t0];
+  if(v==="7d")        return [new Date(+t0-6*DAY), new Date(+t0+DAY)];
+  if(v==="month")     return [new Date(t0.getFullYear(),t0.getMonth(),1), new Date(+t0+DAY)];
+  const a=$("#fFrom").value, b=$("#fTo").value;
+  if(!a && !b) return null;
+  const from=a?new Date(a+"T00:00:00"):new Date(0);
+  const to=b?new Date(+new Date(b+"T00:00:00")+DAY):new Date(8.64e15);
+  return [from,to];
+}
+function inDate(c,r){
+  if(!r) return true;
+  const s=state.surveys.get(c.c); const d=s&&toDate(s.updatedAt);
+  return !!d && d>=r[0] && d<r[1];
+}
+function dateLabel(){
+  const sel=$("#fDate"); if(!sel.value) return "";
+  if(sel.value!=="custom") return sel.options[sel.selectedIndex].text;
+  const a=$("#fFrom").value, b=$("#fTo").value;
+  return a||b ? `${a||"…"} ← ${b||"…"}` : "";
+}
+
 function filtered(){
   const q=$("#q").value.trim().toLowerCase();
   const rf=$("#fRegion").value, df=$("#fDistrict").value, tf=$("#fTL").value;
-  const sf=$("#fStatus").value, lf=$("#fLoc").value;
+  const sf=$("#fStatus").value, lf=$("#fLoc").value, dr=dateRange();
   return CUSTOMERS.filter(c=>{
     if(tf && c.tl!==tf) return false;
+    if(!inDate(c,dr)) return false;
     if(rf && c.reg!==rf) return false;
     if(df && c.dist!==df) return false;
     if(sf && statusOf(c)!==sf) return false;
@@ -1299,7 +1345,8 @@ function exportCoords(c,s){
 
 function exportSheet(onlyDone){
   if(typeof XLSX==="undefined"){ toast("مكتبة التصدير لسه بتحمّل، حاول تاني"); return; }
-  const src = onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS;
+  const dr=dateRange();
+  const src = (onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS).filter(c=>inDate(c,dr));
   if(!src.length){ toast("مفيش بيانات للتصدير"); return; }
 
   const header = EXPORT_COLS.map(x=>x[0]);
@@ -1418,6 +1465,9 @@ $("#fTL").addEventListener("change",()=>{ syncDistricts(); reset(); });
 $("#fDistrict").addEventListener("change",reset);
 $("#fStatus").addEventListener("change",reset);
 $("#fLoc").addEventListener("change",reset);
+$("#fDate").addEventListener("change",()=>{ $("#dateRange").hidden = $("#fDate").value!=="custom"; reset(); });
+$("#fFrom").addEventListener("change",reset);
+$("#fTo").addEventListener("change",reset);
 $("#cancelBtn").addEventListener("click",()=>go("list"));
 $("#saveBtn").addEventListener("click",save);
 $("#deferBtn").addEventListener("click",openDeferSheet);
