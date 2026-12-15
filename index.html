@@ -398,7 +398,8 @@
           <option value="has">عنده لوكيشن</option>
           <option value="no">من غير لوكيشن</option>
         </select>
-        <select id="fDate" class="full">
+        <select id="fClass"><option value="">🏷️ كل التصنيفات</option></select>
+        <select id="fDate">
           <option value="">📅 كل التواريخ</option>
           <option value="today">النهارده</option>
           <option value="yesterday">امبارح</option>
@@ -644,6 +645,7 @@ function initFilters(){
   tls.forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent=t;$("#fTL").appendChild(o);});
   const regs=[...new Set(CUSTOMERS.map(c=>c.reg).filter(Boolean))].sort();
   regs.forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=r;$("#fRegion").appendChild(o);});
+  FIELDS.find(x=>x.id==="customerClass").options.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;$("#fClass").appendChild(o);});
   syncDistricts();
 }
 
@@ -676,6 +678,11 @@ function dateRange(){
   const to=b?new Date(+new Date(b+"T00:00:00")+DAY):new Date(8.64e15);
   return [from,to];
 }
+function inClass(c,v){
+  if(!v) return true;
+  const s=state.surveys.get(c.c);
+  return !!s && s.status==="done" && (s.answers||{}).customerClass===v;
+}
 function inDate(c,r){
   if(!r) return true;
   const s=state.surveys.get(c.c); const d=s&&toDate(s.updatedAt);
@@ -691,10 +698,11 @@ function dateLabel(){
 function filtered(){
   const q=$("#q").value.trim().toLowerCase();
   const rf=$("#fRegion").value, df=$("#fDistrict").value, tf=$("#fTL").value;
-  const sf=$("#fStatus").value, lf=$("#fLoc").value, dr=dateRange();
+  const sf=$("#fStatus").value, lf=$("#fLoc").value, dr=dateRange(), cf=$("#fClass").value;
   return CUSTOMERS.filter(c=>{
     if(tf && c.tl!==tf) return false;
     if(!inDate(c,dr)) return false;
+    if(!inClass(c,cf)) return false;
     if(rf && c.reg!==rf) return false;
     if(df && c.dist!==df) return false;
     if(sf && statusOf(c)!==sf) return false;
@@ -1346,7 +1354,7 @@ function exportCoords(c,s){
 function exportSheet(onlyDone){
   if(typeof XLSX==="undefined"){ toast("مكتبة التصدير لسه بتحمّل، حاول تاني"); return; }
   const dr=dateRange();
-  const src = (onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS).filter(c=>inDate(c,dr));
+  const src = (onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS).filter(c=>inDate(c,dr) && inClass(c,$("#fClass").value));
   if(!src.length){ toast("مفيش بيانات للتصدير"); return; }
 
   const header = EXPORT_COLS.map(x=>x[0]);
@@ -1467,6 +1475,7 @@ $("#fStatus").addEventListener("change",reset);
 $("#fLoc").addEventListener("change",reset);
 $("#fDate").addEventListener("change",()=>{ $("#dateRange").hidden = $("#fDate").value!=="custom"; reset(); });
 $("#fFrom").addEventListener("change",reset);
+$("#fClass").addEventListener("change",reset);
 $("#fTo").addEventListener("change",reset);
 $("#cancelBtn").addEventListener("click",()=>go("list"));
 $("#saveBtn").addEventListener("click",save);
