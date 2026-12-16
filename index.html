@@ -384,7 +384,8 @@
     <!-- ---- LIST TAB ---- -->
     <div id="t-list">
       <div class="filters">
-        <select id="fTL" class="full"><option value="">كل التيم ليدر</option></select>
+        <select id="fTL"><option value="">👤 كل التيم ليدر</option></select>
+        <select id="fRep"><option value="">✍️ كل المناديب</option></select>
         <select id="fRegion"><option value="">كل المناطق</option></select>
         <select id="fDistrict"><option value="">كل الديستريكت</option></select>
         <select id="fStatus">
@@ -407,7 +408,6 @@
           <option value="month">الشهر ده</option>
           <option value="custom">فترة محددة...</option>
         </select>
-        <select id="fRep" class="full"><option value="">✍️ كل المناديب (مين سجّل)</option></select>
         <div class="daterange" id="dateRange" hidden>
           <label>من<input type="date" id="fFrom"></label>
           <label>إلى<input type="date" id="fTo"></label>
@@ -694,7 +694,7 @@ function syncReps(){
   const sel=$("#fRep"), keep=sel.value, cnt=new Map();
   state.surveys.forEach(s=>{ const r=repOf(s); if(r) cnt.set(r,(cnt.get(r)||0)+1); });
   const names=[...cnt.keys()].sort((a,b)=>a.localeCompare(b,"ar"));
-  sel.innerHTML='<option value="">✍️ كل المناديب (مين سجّل)</option>';
+  sel.innerHTML='<option value="">✍️ كل المناديب</option>';
   names.forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=`${r} (${cnt.get(r)})`;sel.appendChild(o);});
   sel.value = names.includes(keep) ? keep : "";
 }
