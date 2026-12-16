@@ -376,7 +376,7 @@
         <div class="stat left"><div class="v" id="sLeft">0</div><div class="k">متبقي</div></div>
         <div class="stat defer"><div class="v" id="sDefer">0</div><div class="k">زيارات مؤجلة</div></div>
         <div class="stat done"><div class="v" id="sDone">0</div><div class="k">تم السيرفي</div></div>
-        <div class="stat"><div class="v" id="sTotal">0</div><div class="k">إجمالي</div></div>
+        <div class="stat"><div class="v" id="sTotal">0</div><div class="k" id="kTotal">إجمالي</div></div>
       </div>
       <div class="bar"><div id="topBar" style="width:0%"></div></div>
     </div>
@@ -1210,13 +1210,27 @@ function scopeLabel(){
 
 function refreshStats(){
   syncReps();
-  const t=tally(scopeList());
-  $("#sTotal").textContent=t.total;
+  const scope=scopeList();
+  const t=tally(scope);
+  const dr=dateRange();
+  $("#sLeft").textContent=t.pending;   // what is still left never depends on a date
+  if(dr){
+    /* date picked: count only what was saved inside that period */
+    const inR=scope.filter(c=>inDate(c,dr));
+    const d=inR.filter(isDone).length, f=inR.filter(isDeferred).length;
+    $("#sTotal").textContent=d+f;  $("#kTotal").textContent="زيارات الفترة";
+    $("#sDone").textContent=d;
+    $("#sDefer").textContent=f;
+    const p=t.total?Math.round(d/t.total*100):0;
+    $("#topBar").style.width=p+"%";
+    $("#brandSub").textContent=`${scopeLabel()} • 📅 ${dateLabel()} — ${p}% من الإجمالي (${d} من ${t.total})`;
+    return;
+  }
+  $("#sTotal").textContent=t.total;  $("#kTotal").textContent="إجمالي";
   $("#sDone").textContent=t.done;
   $("#sDefer").textContent=t.deferred;
-  $("#sLeft").textContent=t.pending;
   $("#topBar").style.width=t.pct+"%";
-  const withLoc=scopeList().filter(c=>coordsOf(c)).length;
+  const withLoc=scope.filter(c=>coordsOf(c)).length;
   $("#brandSub").textContent=`${scopeLabel()} — ${t.pct}% إنجاز • ${withLoc} لوكيشن`;
 }
 
