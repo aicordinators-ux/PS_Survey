@@ -407,6 +407,7 @@
           <option value="month">الشهر ده</option>
           <option value="custom">فترة محددة...</option>
         </select>
+        <select id="fRep" class="full"><option value="">✍️ كل المناديب (مين سجّل)</option></select>
         <div class="daterange" id="dateRange" hidden>
           <label>من<input type="date" id="fFrom"></label>
           <label>إلى<input type="date" id="fTo"></label>
@@ -683,6 +684,20 @@ function inClass(c,v){
   const s=state.surveys.get(c.c);
   return !!s && s.status==="done" && (s.answers||{}).customerClass===v;
 }
+const repOf = s => (s && s.repName ? String(s.repName).trim() : "");
+function inRep(c,v){
+  if(!v) return true;
+  return repOf(state.surveys.get(c.c))===v;
+}
+/* rep list is built from who actually saved data, with a count next to each name */
+function syncReps(){
+  const sel=$("#fRep"), keep=sel.value, cnt=new Map();
+  state.surveys.forEach(s=>{ const r=repOf(s); if(r) cnt.set(r,(cnt.get(r)||0)+1); });
+  const names=[...cnt.keys()].sort((a,b)=>a.localeCompare(b,"ar"));
+  sel.innerHTML='<option value="">✍️ كل المناديب (مين سجّل)</option>';
+  names.forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=`${r} (${cnt.get(r)})`;sel.appendChild(o);});
+  sel.value = names.includes(keep) ? keep : "";
+}
 function inDate(c,r){
   if(!r) return true;
   const s=state.surveys.get(c.c); const d=s&&toDate(s.updatedAt);
@@ -698,11 +713,12 @@ function dateLabel(){
 function filtered(){
   const q=$("#q").value.trim().toLowerCase();
   const rf=$("#fRegion").value, df=$("#fDistrict").value, tf=$("#fTL").value;
-  const sf=$("#fStatus").value, lf=$("#fLoc").value, dr=dateRange(), cf=$("#fClass").value;
+  const sf=$("#fStatus").value, lf=$("#fLoc").value, dr=dateRange(), cf=$("#fClass").value, rp=$("#fRep").value;
   return CUSTOMERS.filter(c=>{
     if(tf && c.tl!==tf) return false;
     if(!inDate(c,dr)) return false;
     if(!inClass(c,cf)) return false;
+    if(!inRep(c,rp)) return false;
     if(rf && c.reg!==rf) return false;
     if(df && c.dist!==df) return false;
     if(sf && statusOf(c)!==sf) return false;
@@ -1193,6 +1209,7 @@ function scopeLabel(){
 }
 
 function refreshStats(){
+  syncReps();
   const t=tally(scopeList());
   $("#sTotal").textContent=t.total;
   $("#sDone").textContent=t.done;
@@ -1354,7 +1371,7 @@ function exportCoords(c,s){
 function exportSheet(onlyDone){
   if(typeof XLSX==="undefined"){ toast("مكتبة التصدير لسه بتحمّل، حاول تاني"); return; }
   const dr=dateRange();
-  const src = (onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS).filter(c=>inDate(c,dr) && inClass(c,$("#fClass").value));
+  const src = (onlyDone ? CUSTOMERS.filter(c=>statusOf(c)!=="pending") : CUSTOMERS).filter(c=>inDate(c,dr) && inClass(c,$("#fClass").value) && inRep(c,$("#fRep").value));
   if(!src.length){ toast("مفيش بيانات للتصدير"); return; }
 
   const header = EXPORT_COLS.map(x=>x[0]);
@@ -1476,6 +1493,7 @@ $("#fLoc").addEventListener("change",reset);
 $("#fDate").addEventListener("change",()=>{ $("#dateRange").hidden = $("#fDate").value!=="custom"; reset(); });
 $("#fFrom").addEventListener("change",reset);
 $("#fClass").addEventListener("change",reset);
+$("#fRep").addEventListener("change",reset);
 $("#fTo").addEventListener("change",reset);
 $("#cancelBtn").addEventListener("click",()=>go("list"));
 $("#saveBtn").addEventListener("click",save);
